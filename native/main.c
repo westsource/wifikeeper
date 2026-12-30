@@ -1,4 +1,5 @@
 #include "wk.h"
+#include "resource.h"
 
 #define WK_TRAY_ICON_ID 1
 
@@ -148,20 +149,24 @@ static HICON StateIcon(WkState state)
     }
 }
 
-static HICON LoadIconAsset(const WCHAR *fileName, BOOL small)
+static HICON LoadIconResource(int resourceId, BOOL small)
 {
-    WCHAR path[MAX_PATH * 4];
-    if (!WkGetIconPath(fileName, path, WK_ARRAY_LEN(path)))
-    {
-        WkLog(L"WARN", WkStr(S_LOG_ICON_NOT_FOUND_FMT), path);
-        return g_iconFallback;
-    }
     int cx = GetSystemMetrics(small ? SM_CXSMICON : SM_CXICON);
     int cy = GetSystemMetrics(small ? SM_CYSMICON : SM_CYICON);
-    HICON icon = (HICON)LoadImageW(NULL, path, IMAGE_ICON, cx, cy, LR_LOADFROMFILE);
+    HICON icon = (HICON)LoadImageW(
+        g_instance,
+        MAKEINTRESOURCEW(resourceId),
+        IMAGE_ICON,
+        cx,
+        cy,
+        0);
     if (icon == NULL)
     {
-        WkLog(L"WARN", WkStr(S_LOG_ICON_LOAD_FAIL_FMT), path, (unsigned long)GetLastError());
+        WkLog(
+            L"WARN",
+            WkStr(S_LOG_ICON_LOAD_FAIL_FMT),
+            (unsigned long)resourceId,
+            (unsigned long)GetLastError());
         return g_iconFallback;
     }
     return icon;
@@ -376,20 +381,29 @@ static DWORD WINAPI WorkerProc(LPVOID param)
 
                 WCHAR err[600];
                 err[0] = 0;
-                if (!WlanTryReconnect(&cfg, err, WK_ARRAY_LEN(err)))
+                WkReconnectResult reconnect = WlanTryReconnect(&cfg, err, WK_ARRAY_LEN(err));
+                if (reconnect != WK_RECONNECT_STARTED)
                 {
                     nextReconnectTick = GetTickCount64() + (ULONGLONG)backoff * 1000;
                     backoff = backoff * 2;
                     if (backoff > 180) backoff = 180;
-                    WkLog(L"WARN", WkStr(S_LOG_RECONNECT_START_FAIL_FMT), err);
-                    WorkerSetOffline(WkStr(S_STATE_RECONNECT_FAILED));
-                    if (!failureNotified)
+                    if (reconnect == WK_RECONNECT_NO_SIGNAL)
                     {
-                        failureNotified = TRUE;
-                        RequestBalloon(
-                            WkStr(S_BALLOON_FAIL_TITLE),
-                            WkStr(S_BALLOON_FAIL_TEXT),
-                            NIIF_WARNING);
+                        WkLog(L"INFO", WkStr(S_LOG_RECONNECT_NO_SIGNAL_FMT), cfg.ssid);
+                        WorkerSetOffline(WkStr(S_STATE_NO_SIGNAL_RETRY));
+                    }
+                    else
+                    {
+                        WkLog(L"WARN", WkStr(S_LOG_RECONNECT_START_FAIL_FMT), err);
+                        WorkerSetOffline(WkStr(S_STATE_RECONNECT_FAILED));
+                        if (!failureNotified)
+                        {
+                            failureNotified = TRUE;
+                            RequestBalloon(
+                                WkStr(S_BALLOON_FAIL_TITLE),
+                                WkStr(S_BALLOON_FAIL_TEXT),
+                                NIIF_WARNING);
+                        }
                     }
                 }
                 else
@@ -1289,8 +1303,8 @@ static int RunSettingsMode(HINSTANCE instance)
 
     InitFontsAndDpi();
     g_iconFallback = LoadIconW(NULL, (LPCWSTR)(ULONG_PTR)IDI_APPLICATION);
-    g_iconOnline = LoadIconAsset(L"online.ico", TRUE);
-    g_iconWindowBig = LoadIconAsset(L"online.ico", FALSE);
+    g_iconOnline = LoadIconResource(IDI_ONLINE, TRUE);
+    g_iconWindowBig = LoadIconResource(IDI_ONLINE, FALSE);
     RegisterSettingsClass();
 
     g_configEvent = OpenEventW(EVENT_MODIFY_STATE, FALSE, WK_CONFIG_EVENT_NAME);
@@ -1397,10 +1411,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR commandLine, i
     g_taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
 
     g_iconFallback = LoadIconW(NULL, (LPCWSTR)(ULONG_PTR)IDI_APPLICATION);
-    g_iconOnline = LoadIconAsset(L"online.ico", TRUE);
-    g_iconReconnecting = LoadIconAsset(L"reconnecting.ico", TRUE);
-    g_iconOffline = LoadIconAsset(L"offline.ico", TRUE);
-    g_iconUnconfigured = LoadIconAsset(L"unconfigured.ico", TRUE);
+    g_iconOnline = LoadIconResource(IDI_ONLINE, TRUE);
+    g_iconReconnecting = LoadIconResource(IDI_RECONNECTING, TRUE);
+    g_iconOffline = LoadIconResource(IDI_OFFLINE, TRUE);
+    g_iconUnconfigured = LoadIconResource(IDI_UNCONFIGURED, TRUE);
 
     RegisterWindowClasses();
 

@@ -58,12 +58,19 @@ static BOOL OpenFirstInterface(HANDLE *outClient, GUID *outGuid, WCHAR *err, siz
     return TRUE;
 }
 
-static DWORD CheckProfile(HANDLE client, const GUID *guid, const WCHAR *ssid, WCHAR *err, size_t errCap)
+static BOOL SsidBytesToWide(const UCHAR *bytes, ULONG len, WCHAR *out, size_t cap);
+
+static DWORD CheckProfile(HANDLE client, const GUID *guid, const WCHAR *ssid, BOOL *outNonBroadcast, WCHAR *err, size_t errCap)
 {
+    if (outNonBroadcast != NULL) *outNonBroadcast = FALSE;
     LPWSTR xml = NULL;
     DWORD flags = 0;
     DWORD granted = 0;
     DWORD rc = WlanGetProfile(client, guid, ssid, NULL, &xml, &flags, &granted);
+    if (rc == ERROR_SUCCESS && outNonBroadcast != NULL && xml != NULL)
+    {
+        *outNonBroadcast = wcsstr(xml, L"<nonBroadcast>true</nonBroadcast>") != NULL;
+    }
     if (xml != NULL)
     {
         WlanFreeMemory(xml);
@@ -250,7 +257,7 @@ BOOL WlanTrySetCredentials(const WkConfig *cfg, WCHAR *err, size_t errCap)
         return FALSE;
     }
 
-    DWORD rc = CheckProfile(client, &guid, cfg->ssid, err, errCap);
+    DWORD rc = CheckProfile(client, &guid, cfg->ssid, NULL, err, errCap);
     if (rc == ERROR_SUCCESS)
     {
         rc = SetEapCredentials(client, &guid, cfg);
@@ -265,21 +272,131 @@ BOOL WlanTrySetCredentials(const WkConfig *cfg, WCHAR *err, size_t errCap)
     return rc == ERROR_SUCCESS;
 }
 
-BOOL WlanTryReconnect(const WkConfig *cfg, WCHAR *err, size_t errCap)
+static BOOL SsidMatchesEntry(const WLAN_AVAILABLE_NETWORK *entry, const WCHAR *ssid)
+{
+    if (entry->strProfileName[0] != 0 && wcscmp(entry->strProfileName, ssid) == 0)
+    {
+        return TRUE;
+    }
+    if (entry->dot11Ssid.uSSIDLength == 0 || entry->dot11Ssid.uSSIDLength > 32)
+    {
+        return FALSE;
+    }
+    WCHAR decoded[WK_MAX_SSID];
+    if (!SsidBytesToWide(entry->dot11Ssid.ucSSID, entry->dot11Ssid.uSSIDLength, decoded, WK_ARRAY_LEN(decoded)))
+    {
+        return FALSE;
+    }
+    return wcscmp(decoded, ssid) == 0;
+}
+
+static BOOL QueryTargetSignal(HANDLE client, const GUID *guid, const WCHAR *ssid, BOOL *outHasSignal)
+{
+    *outHasSignal = FALSE;
+    PWLAN_AVAILABLE_NETWORK_LIST available = NULL;
+    DWORD rc = WlanGetAvailableNetworkList(
+        client,
+        guid,
+        3,
+        NULL,
+        &available);
+    if (rc != ERROR_SUCCESS || available == NULL)
+    {
+        if (available != NULL) WlanFreeMemory(available);
+        return FALSE;
+    }
+    for (DWORD i = 0; i < available->dwNumberOfItems; i++)
+    {
+        const WLAN_AVAILABLE_NETWORK *entry = &available->Network[i];
+        if (SsidMatchesEntry(entry, ssid) && entry->wlanSignalQuality > 0)
+        {
+            *outHasSignal = TRUE;
+            break;
+        }
+    }
+    WlanFreeMemory(available);
+    return TRUE;
+}
+
+static BOOL InterfaceUsesProfile(HANDLE client, const GUID *guid, const WCHAR *ssid)
+{
+    PWLAN_CONNECTION_ATTRIBUTES attrs = NULL;
+    DWORD size = 0;
+    DWORD rc = WlanQueryInterface(
+        client,
+        guid,
+        wlan_intf_opcode_current_connection,
+        NULL,
+        &size,
+        (PVOID *)&attrs,
+        NULL);
+    BOOL match = FALSE;
+    if (rc == ERROR_SUCCESS && attrs != NULL && size >= sizeof(WLAN_CONNECTION_ATTRIBUTES))
+    {
+        if (attrs->isState != wlan_interface_state_disconnected &&
+            attrs->strProfileName[0] != 0 &&
+            wcscmp(attrs->strProfileName, ssid) == 0)
+        {
+            match = TRUE;
+        }
+    }
+    if (attrs != NULL) WlanFreeMemory(attrs);
+    return match;
+}
+
+static BOOL TargetInRange(HANDLE client, const GUID *guid, const WCHAR *ssid)
+{
+    if (InterfaceUsesProfile(client, guid, ssid))
+    {
+        return TRUE;
+    }
+
+    BOOL hasSignal = FALSE;
+    if (!QueryTargetSignal(client, guid, ssid, &hasSignal))
+    {
+        return TRUE;
+    }
+    if (hasSignal)
+    {
+        return TRUE;
+    }
+
+    DWORD scanRc = WlanScan(client, guid, NULL, NULL, NULL);
+    if (scanRc != ERROR_SUCCESS)
+    {
+        return FALSE;
+    }
+    Sleep(2500);
+    if (!QueryTargetSignal(client, guid, ssid, &hasSignal))
+    {
+        return TRUE;
+    }
+    return hasSignal;
+}
+
+WkReconnectResult WlanTryReconnect(const WkConfig *cfg, WCHAR *err, size_t errCap)
 {
     if (err != NULL && errCap > 0) err[0] = 0;
     HANDLE client = NULL;
     GUID guid;
     if (!OpenFirstInterface(&client, &guid, err, errCap))
     {
-        return FALSE;
+        return WK_RECONNECT_FAILED;
     }
 
-    DWORD rc = CheckProfile(client, &guid, cfg->ssid, err, errCap);
+    BOOL nonBroadcast = FALSE;
+    DWORD rc = CheckProfile(client, &guid, cfg->ssid, &nonBroadcast, err, errCap);
     if (rc != ERROR_SUCCESS)
     {
         WlanCloseHandle(client, NULL);
-        return FALSE;
+        return WK_RECONNECT_FAILED;
+    }
+
+    if (!nonBroadcast && !TargetInRange(client, &guid, cfg->ssid))
+    {
+        WkPrintf(err, errCap, WkStr(S_WLAN_ERR_NO_SIGNAL_FMT), cfg->ssid);
+        WlanCloseHandle(client, NULL);
+        return WK_RECONNECT_NO_SIGNAL;
     }
 
     rc = SetEapCredentials(client, &guid, cfg);
@@ -289,7 +406,7 @@ BOOL WlanTryReconnect(const WkConfig *cfg, WCHAR *err, size_t errCap)
         DescribeWlanError(rc, e, WK_ARRAY_LEN(e));
         WkPrintf(err, errCap, WkStr(S_WLAN_ERR_SET_CREDS_FMT), e);
         WlanCloseHandle(client, NULL);
-        return FALSE;
+        return WK_RECONNECT_FAILED;
     }
 
     DWORD disconnectRc = WlanDisconnect(client, &guid, NULL);
@@ -312,9 +429,9 @@ BOOL WlanTryReconnect(const WkConfig *cfg, WCHAR *err, size_t errCap)
         WCHAR e[160];
         DescribeWlanError(rc, e, WK_ARRAY_LEN(e));
         WkPrintf(err, errCap, WkStr(S_WLAN_ERR_CONNECT_FMT), e);
-        return FALSE;
+        return WK_RECONNECT_FAILED;
     }
-    return TRUE;
+    return WK_RECONNECT_STARTED;
 }
 
 const WCHAR *WlanAuthText(BOOL security, int auth)

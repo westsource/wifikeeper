@@ -58,12 +58,6 @@ const WCHAR *WkExeDir(void) { return g_exeDir; }
 const WCHAR *WkConfigPath(void) { return g_configPath; }
 const WCHAR *WkLogPath(void) { return g_logPath; }
 
-BOOL WkGetIconPath(const WCHAR *fileName, WCHAR *out, size_t cap)
-{
-    WkPrintf(out, cap, L"%s\\icons\\%s", g_exeDir, fileName);
-    return GetFileAttributesW(out) != INVALID_FILE_ATTRIBUTES;
-}
-
 void WkCopyW(WCHAR *dst, size_t cap, const WCHAR *src)
 {
     if (dst == NULL || cap == 0) return;

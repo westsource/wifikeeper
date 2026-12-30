@@ -14,6 +14,7 @@
     X(S_STATE_RECONNECTING_FMT, L"正在重连 %s...", L"Reconnecting to %s...") \
     X(S_STATE_RECONNECT_FAILED, L"重连失败（详见日志）", L"Reconnect failed (see log)") \
     X(S_STATE_RECONNECT_FAILED_RETRY, L"重连失败（将自动重试）", L"Reconnect failed (will retry)") \
+    X(S_STATE_NO_SIGNAL_RETRY, L"未检测到热点信号（将自动重试）", L"Hotspot not in range (will retry)") \
     X(S_BALLOON_FAIL_TITLE, L"自动重连失败", L"Automatic reconnect failed") \
     X(S_BALLOON_FAIL_TEXT, L"请检查用户名和密码是否正确，或右键托盘图标查看日志。", L"Check your username and password, or right-click the tray icon to view the log.") \
     X(S_BALLOON_RECOVERED_TITLE, L"网络已恢复", L"Network restored") \
@@ -79,13 +80,13 @@
     X(S_WLAN_ERR_READ_PROFILE_FMT, L"读取 WLAN 配置文件失败: %s", L"Failed to read WLAN profile: %s") \
     X(S_WLAN_ERR_SET_CREDS_FMT, L"写入 802.1X 凭据失败: %s。请确认该网络使用 PEAP-MSCHAPv2，且用户名、密码正确。", L"Failed to store 802.1X credentials: %s. Make sure the network uses PEAP-MSCHAPv2 and the username/password are correct.") \
     X(S_WLAN_ERR_CONNECT_FMT, L"发起 WLAN 连接失败: %s", L"Failed to start WLAN connection: %s") \
+    X(S_WLAN_ERR_NO_SIGNAL_FMT, L"未检测到热点“%s”的信号，跳过本次连接", L"Hotspot \"%s\" not in range; skipping connection attempt") \
     X(S_CONFIG_ERR_DECRYPT, L"无法解密已保存的密码，需要重新输入", L"Cannot decrypt the saved password; please enter it again") \
     X(S_ERR_OUT_OF_MEMORY, L"内存不足", L"Out of memory") \
     X(S_ERR_PASSWORD_ENCODE, L"密码编码失败", L"Failed to encode password") \
     X(S_ERR_PASSWORD_PROTECT_ENCODE, L"密码加密结果编码失败", L"Failed to encode encrypted password") \
     X(S_ERR_BUILD_CONFIG, L"生成配置文件失败", L"Failed to build configuration file") \
-    X(S_LOG_ICON_NOT_FOUND_FMT, L"找不到托盘图标文件: %s", L"Tray icon file not found: %s") \
-    X(S_LOG_ICON_LOAD_FAIL_FMT, L"加载托盘图标失败: %s，错误码 %lu", L"Failed to load tray icon: %s, error %lu") \
+    X(S_LOG_ICON_LOAD_FAIL_FMT, L"加载托盘图标资源失败: ID=%lu，错误码 %lu", L"Failed to load tray icon resource: ID %lu, error %lu") \
     X(S_LOG_CONFIG_APPLIED_FMT, L"配置已应用：SSID=%s，检查间隔=%d秒", L"Configuration applied: SSID=%s, interval=%d seconds") \
     X(S_LOG_CONFIG_INCOMPLETE, L"配置不完整或尚未配置", L"Configuration incomplete or not set") \
     X(S_LOG_NETWORK_RESTORED, L"网络检测恢复正常", L"Network connectivity restored") \
@@ -93,6 +94,7 @@
     X(S_LOG_RECONNECT_START_FAIL_FMT, L"自动重连未能发起: %s", L"Could not start automatic reconnect: %s") \
     X(S_LOG_RECONNECT_SUCCESS, L"自动重连成功，网络已恢复", L"Automatic reconnect succeeded; network restored") \
     X(S_LOG_RECONNECT_NOT_AVAILABLE, L"已发起连接，但 12 秒内网络仍不可用，将按退避策略重试", L"Connection initiated but network still unavailable after 12 seconds; retrying with backoff") \
+    X(S_LOG_RECONNECT_NO_SIGNAL_FMT, L"未检测到热点 %s 的信号，跳过本次自动重连，将按退避策略重试", L"Hotspot %s not in range; skipping this reconnect attempt and retrying with backoff") \
     X(S_LOG_LOG_CREATED, L"日志已创建", L"Log created") \
     X(S_LOG_STARTUP_TOGGLE_FAIL_FMT, L"修改开机启动失败: %s", L"Failed to change startup setting: %s") \
     X(S_LOG_STARTUP_ENABLED, L"开机自动启动已开启", L"Start with Windows enabled") \

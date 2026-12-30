@@ -31,7 +31,13 @@ if ([string]::IsNullOrWhiteSpace($zig) -or !(Test-Path $zig)) {
 }
 
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $dist 'icons') | Out-Null
+
+$rcSource = Join-Path $native 'resources.rc'
+$rcOutput = Join-Path ([System.IO.Path]::GetTempPath()) ("WifiKeeper-{0}.res" -f $PID)
+& $zig rc $rcSource $rcOutput
+if ($LASTEXITCODE -ne 0) {
+    throw ("Resource compilation failed with exit code " + $LASTEXITCODE)
+}
 
 $sources = @(
     (Join-Path $native 'main.c'),
@@ -51,6 +57,7 @@ $arguments = @(
     '-I', $native,
     '-o', $out
 ) + $sources + @(
+    $rcOutput,
     '-luser32',
     '-lshell32',
     '-ladvapi32',
@@ -63,12 +70,13 @@ $arguments = @(
 )
 
 & $zig @arguments
-if ($LASTEXITCODE -ne 0) {
-    throw ("Compilation failed with exit code " + $LASTEXITCODE)
+$buildExit = $LASTEXITCODE
+Remove-Item $rcOutput -Force -ErrorAction SilentlyContinue
+if ($buildExit -ne 0) {
+    throw ("Compilation failed with exit code " + $buildExit)
 }
 
 Copy-Item (Join-Path $native 'WifiKeeper.exe.manifest') (Join-Path $dist 'WifiKeeper.exe.manifest') -Force
-Copy-Item (Join-Path (Join-Path $root 'assets') 'icons\*.ico') (Join-Path $dist 'icons') -Force
 
 $item = Get-Item $out
 Write-Host ("Built {0} ({1:N0} bytes)" -f $item.FullName, $item.Length)

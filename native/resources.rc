@@ -1,0 +1,6 @@
+#include "resource.h"
+
+IDI_ONLINE       ICON "../assets/icons/online.ico"
+IDI_RECONNECTING ICON "../assets/icons/reconnecting.ico"
+IDI_OFFLINE      ICON "../assets/icons/offline.ico"
+IDI_UNCONFIGURED ICON "../assets/icons/unconfigured.ico"

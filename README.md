@@ -6,7 +6,7 @@ A tiny native Win32 tray utility for Windows that watches network connectivity a
 
 Built for WPA2/WPA3-Enterprise networks (for example `BCHD`) where Windows does not save the 802.1X username/password, so a dropped connection otherwise waits for manual credentials.
 
-No .NET, Python, Electron, or installer. The executable is about **69 KB**.
+No .NET, Python, Electron, or installer. The executable is about **181 KB**.
 
 ## Features
 
@@ -18,7 +18,7 @@ No .NET, Python, Electron, or installer. The executable is about **69 KB**.
 - Tray menu: check/reconnect now, settings, view log, start with Windows, exit.
 - Four tray icon states: connected, reconnecting, offline/retrying, not configured.
 - Internationalization: **English** and **Simplified Chinese**, with an Auto option that follows the Windows UI language.
-- Single small executable with a companion manifest and four icons.
+- Single small executable with a companion manifest; all icons are embedded as Win32 resources.
 
 ## Memory and CPU
 
@@ -44,6 +44,7 @@ Measured on Windows 11 x64 with a real configuration and the tray running in the
    - `http://connectivitycheck.platform.hicloud.com/generate_204`
    - `http://wifi.vivo.com.cn/generate_204`
 2. When offline, the worker:
+   - checks that the target network has signal in a fresh scan (or is already associated); if a regular hotspot is out of range it skips this connection attempt, shows "Hotspot not in range", and retries with backoff later (a manually configured hidden network skips this check and connects directly);
    - builds the EAP user credential XML for PEAP-MSCHAPv2;
    - writes it to the existing Windows WLAN profile with `WlanSetProfileEapXmlUserData` (tries machine-wide first, then current-user scope);
    - calls `WlanDisconnect` + `WlanConnect` to trigger a fresh 802.1X authentication;
@@ -82,7 +83,6 @@ Keep these files together when moving the app:
 ```text
 WifiKeeper.exe
 WifiKeeper.exe.manifest
-icons\
 ```
 
 On first run (or when no complete configuration exists) the settings window opens:
@@ -137,8 +137,10 @@ native/config.c                  paths, log, XML config, DPAPI, startup
 native/wlan.c                    WLAN API, PEAP credentials, network list
 native/netcheck.c                WinHTTP 204 probe
 native/main.c                    tray window, worker thread, settings window
+native/resource.h                Win32 resource IDs
+native/resources.rc              embedded icon resources
 native/WifiKeeper.exe.manifest   visual styles + DPI awareness
-assets/icons/*.ico               tray/window icons
+assets/icons/*.ico               icon sources compiled into the executable
 build.ps1                        build script
 ```
 
@@ -149,7 +151,7 @@ cd WifiKeeper
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The script looks for `$env:ZIG`, `tools\zig\zig.exe`, `D:\tmp\zig\zig-x86_64-windows-0.14.1\zig.exe`, and `zig.exe` on `PATH`, compiles the C modules for `x86_64-windows-gnu`, and copies the manifest and icons into `dist\`.
+The script looks for `$env:ZIG`, `tools\zig\zig.exe`, `D:\tmp\zig\zig-x86_64-windows-0.14.1\zig.exe`, and `zig.exe` on `PATH`, compiles the C modules and icon resources for `x86_64-windows-gnu`, and copies the manifest into `dist\`.
 
 ## License
 

@@ -6,7 +6,7 @@
 
 专为 WPA2/WPA3-Enterprise 网络（例如 `BCHD`）设计：Windows 不会保存这类网络的 802.1X 用户名/密码，断线后通常会停在凭据验证，无法无人值守恢复。
 
-不依赖 .NET、Python、Electron，也不需要安装器。可执行文件约 **69 KB**。
+不依赖 .NET、Python、Electron，也不需要安装器。可执行文件约 **181 KB**。
 
 ## 功能
 
@@ -18,7 +18,7 @@
 - 托盘菜单：立即检测并重连、设置、查看日志、开机自动启动、退出。
 - 四种托盘图标状态：已连接、重连中、离线重试中、尚未配置。
 - 国际化：支持 **简体中文** 与 **English**，可跟随系统语言自动选择。
-- 单个小程序 + 清单文件 + 四个图标即可运行。
+- 单个小程序 + 清单文件即可运行，图标已作为 Win32 资源内嵌。
 
 ## 内存与 CPU
 
@@ -44,6 +44,7 @@ Windows 11 x64 实测（真实配置、托盘后台运行）：
    - `http://connectivitycheck.platform.hicloud.com/generate_204`
    - `http://wifi.vivo.com.cn/generate_204`
 2. 离线时后台线程：
+   - 确认目标网络在当前扫描结果中有信号（或当前已关联该网络）；普通热点无信号时跳过本次连接尝试，托盘显示“未检测到热点信号”，仍按退避策略稍后重试（手动配置的隐藏网络不做此检查，直接尝试连接）；
    - 生成 PEAP-MSCHAPv2 的 EAP 用户凭据 XML；
    - 用 `WlanSetProfileEapXmlUserData` 写入现有 Windows WLAN 配置文件（优先机器级，权限不足回退当前用户级）；
    - 调用 `WlanDisconnect` + `WlanConnect` 触发重新认证；
@@ -82,7 +83,6 @@ dist\WifiKeeper.exe
 ```text
 WifiKeeper.exe
 WifiKeeper.exe.manifest
-icons\
 ```
 
 首次运行（或配置不完整）会打开设置窗口：
@@ -137,8 +137,10 @@ native/config.c                 路径、日志、XML 配置、DPAPI、开机自
 native/wlan.c                   WLAN API、PEAP 凭据、网络列表
 native/netcheck.c               WinHTTP 204 探测
 native/main.c                   托盘窗口、后台线程、设置窗口
+native/resource.h               Win32 资源 ID
+native/resources.rc             内嵌图标资源
 native/WifiKeeper.exe.manifest  视觉样式与 DPI 感知清单
-assets/icons/*.ico              托盘/窗口图标
+assets/icons/*.ico              图标源文件（编译进 exe）
 build.ps1                       构建脚本
 ```
 
@@ -149,7 +151,7 @@ cd WifiKeeper
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-脚本依次查找 `$env:ZIG`、`tools\zig\zig.exe`、`D:\tmp\zig\zig-x86_64-windows-0.14.1\zig.exe`、PATH 中的 `zig.exe`，编译为 `x86_64-windows-gnu` 并输出到 `dist\`，同时复制清单和图标。
+脚本依次查找 `$env:ZIG`、`tools\zig\zig.exe`、`D:\tmp\zig\zig-x86_64-windows-0.14.1\zig.exe`、PATH 中的 `zig.exe`，编译 C 模块和图标资源为 `x86_64-windows-gnu` 并输出到 `dist\`，只复制清单文件。
 
 ## 许可证
 

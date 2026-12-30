@@ -62,6 +62,12 @@ typedef enum WkState {
     WK_STATE_OFFLINE
 } WkState;
 
+typedef enum WkReconnectResult {
+    WK_RECONNECT_STARTED = 0,
+    WK_RECONNECT_FAILED,
+    WK_RECONNECT_NO_SIGNAL
+} WkReconnectResult;
+
 typedef struct WkConfig {
     WCHAR ssid[WK_MAX_SSID];
     WCHAR username[WK_MAX_CRED];
@@ -85,8 +91,6 @@ const WCHAR *WkExePath(void);
 const WCHAR *WkExeDir(void);
 const WCHAR *WkConfigPath(void);
 const WCHAR *WkLogPath(void);
-BOOL WkGetIconPath(const WCHAR *fileName, WCHAR *out, size_t cap);
-
 void WkCopyW(WCHAR *dst, size_t cap, const WCHAR *src);
 void WkCatW(WCHAR *dst, size_t cap, const WCHAR *src);
 void WkPrintf(WCHAR *dst, size_t cap, const WCHAR *fmt, ...);
@@ -110,7 +114,7 @@ BOOL NetCheckIsOnline(void);
 BOOL NetCheckQuick(void);
 
 /* WLAN */
-BOOL WlanTryReconnect(const WkConfig *cfg, WCHAR *err, size_t errCap);
+WkReconnectResult WlanTryReconnect(const WkConfig *cfg, WCHAR *err, size_t errCap);
 BOOL WlanTrySetCredentials(const WkConfig *cfg, WCHAR *err, size_t errCap);
 int WlanGetNetworks(WkNetwork *out, int maxCount, BOOL scan, WCHAR *err, size_t errCap);
 const WCHAR *WlanAuthText(BOOL security, int auth);
